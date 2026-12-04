@@ -7,30 +7,29 @@ permissions:
   contents: read
 
 jobs:
-  build_assets:
-    name: Build Russian Assets
+  build:
+    name: Build nologo-xingzhi-cube-1.54tft-wifi
     runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Build Russian assets.bin
+      - name: Build Firmware
+        shell: bash
         run: |
-          pip install pillow
+          source "$IDF_PATH/export.sh"
+          sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
-          python scripts/build_default_assets.py --board nologo/xingzhi-cube-1.54tft-wifi --output assets.bin
+          echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
+          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
-      - name: Upload Russian Assets
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: russian_assets
-          path: assets.bin
-          if-no-files-found: error
-
-
-
+          name: xiaozhi_my_cube_firmware
+          path: |
+            build/merged-binary.bin
+            build/assets.bin
+          if-no-files-found: warn
