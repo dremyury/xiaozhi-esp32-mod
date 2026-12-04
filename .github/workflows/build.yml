@@ -21,8 +21,9 @@ jobs:
 
       - name: Build Russian assets.bin
         run: |
-          pip install -r scripts/requirements.txt || true
-          python scripts/build_assets.py --language ru-RU --board nologo/xingzhi-cube-1.54tft-wifi --output assets.bin
+          pip install pillow
+          sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
+          python scripts/build_default_assets.py --board nologo/xingzhi-cube-1.54tft-wifi --output assets.bin
 
       - name: Upload Russian Assets
         uses: actions/upload-artifact@v4
@@ -30,5 +31,6 @@ jobs:
           name: russian_assets
           path: assets.bin
           if-no-files-found: error
+
 
 
