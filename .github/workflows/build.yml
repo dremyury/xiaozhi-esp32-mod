@@ -21,6 +21,7 @@ jobs:
         run: |
           source "$IDF_PATH/export.sh"
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
+          echo "CONFIG_LANGUAGE_RU_RU=y" >> sdkconfig.defaults
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
       - name: Upload artifact
@@ -29,3 +30,4 @@ jobs:
           name: xiaozhi_my_cube_firmware
           path: build/merged-binary.bin
           if-no-files-found: error
+
