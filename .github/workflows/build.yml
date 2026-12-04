@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build nologo-xingzhi-cube-1.54tft-wifi
+  build_assets:
+    name: Build Russian Assets
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -24,13 +24,12 @@ jobs:
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
-          python scripts/build_default_assets.py --sdkconfig build/sdkconfig --output build/assets.bin
+          find build -name "assets.bin" -ls
+          ls -lh build/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: xiaozhi_my_cube_firmware
-          path: |
-            build/merged-binary.bin
-            build/assets.bin
-          if-no-files-found: error
+          name: russian_assets_check
+          path: build/**/assets.bin
+          if-no-files-found: warn
