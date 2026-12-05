@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build_no_subtitles:
-    name: Build Russian Firmware Without Bottom Text
+  build_custom_assets:
+    name: Build Custom 200x200 Russian Assets
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Firmware Without Bottom Text
+      - name: Prepare Custom 200x200 Faces & Build
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
@@ -24,23 +24,40 @@ jobs:
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
 
-          # Отключаем вывод текста в нижней строке экрана в lcd_display.cc
+          idf.py set-target esp32s3
+          idf.py reconfigure
+
           python3 -c '
-          path = "main/display/lcd_display.cc"
-          with open(path, "r", encoding="utf-8") as f:
-              code = f.read()
-          code = code.replace("lv_label_set_text(chat_message_label_, content);", "lv_label_set_text(chat_message_label_, \"\"); lv_obj_add_flag(chat_message_label_, LV_OBJ_FLAG_HIDDEN);")
-          code = code.replace("chat_message_label_ = lv_label_create(content_);", "chat_message_label_ = lv_label_create(content_); lv_obj_add_flag(chat_message_label_, LV_OBJ_FLAG_HIDDEN);")
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(code)
-          print("Нижняя строка текста скрыта в lcd_display.cc")
+          import json, os, shutil, glob
+          for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
+              if os.path.exists(folder):
+                  for old in glob.glob(os.path.join(folder, "*.png")):
+                      os.remove(old)
+                  for f in os.listdir("faces_200"):
+                      if f.endswith(".gif"):
+                          shutil.copy(os.path.join("faces_200", f), os.path.join(folder, f))
+                  print("Заменены смайлы 200x200 в:", folder)
+
+          for idx_path in glob.glob("managed_components/**/index.json", recursive=True) + glob.glob("main/**/index.json", recursive=True):
+              try:
+                  with open(idx_path, "r", encoding="utf-8") as fp:
+                      idx = json.load(fp)
+                  if isinstance(idx, dict) and ("emoji_collection" in idx or "display_config" in idx):
+                      idx["hide_subtitle"] = True
+                      for item in idx.get("emoji_collection", []):
+                          item["file"] = item["name"] + ".gif"
+                      with open(idx_path, "w", encoding="utf-8") as fp:
+                          json.dump(idx, fp, ensure_ascii=False, indent=2)
+              except Exception:
+                  pass
           '
 
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
+          ls -lh build/generated_assets.bin
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: russian_no_subtitles_fw
-          path: build/merged-binary.bin
+          name: custom_200_russian_assets
+          path: build/generated_assets.bin
           if-no-files-found: error
