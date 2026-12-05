@@ -21,8 +21,7 @@ jobs:
         run: |
           source "$IDF_PATH/export.sh"
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
-          sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
-          echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
+          sed -i 's|"sdkconfig_append": \[\]|"sdkconfig_append": ["CONFIG_LANGUAGE_RU_RU=y", "CONFIG_WEB_SEARCH_APPS_SCRIPT=y"]|' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
       - name: Upload artifact
