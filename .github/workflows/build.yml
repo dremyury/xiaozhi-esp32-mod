@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build_sofia_final:
-    name: Build Sofia Firmware & 190x190 Assets
+  build_sofia_wakenet:
+    name: Build Sophia WakeNet9 & 190x190 Russian
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -16,26 +16,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Sofia Firmware & Light 190x190 Assets
+      - name: Build Sophia Firmware & 190x190 Assets
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
+          
+          # Включаем русский язык и родной детектор WakeNet9 для имени Sophia!
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
+          sed -i 's/wn9_hiesp/wn9_sophia/g; s/CONFIG_SR_WN_WN9_HIESP=y/CONFIG_SR_WN_WN9_SOPHIA=y/g' scripts/build.py
+          sed -i 's/wn9_hiesp/wn9_sophia/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
 
           # Скрываем нижнюю полосу экрана навсегда
           sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
-          # Включаем USE_CUSTOM_WAKE_WORD и модель MultiNet (CN + EN) для распознавания имени София
-          sed -i 's/default WAKE_WORD_DISABLED/default USE_CUSTOM_WAKE_WORD/' main/Kconfig.projbuild
-          sed -i 's/CONFIG_USE_CUSTOM_WAKE_WORD=n/CONFIG_USE_CUSTOM_WAKE_WORD=y/g' scripts/build.py
-          sed -i 's/AFE_WAKE_WORD/CUSTOM_WAKE_WORD/g' scripts/build.py
-          sed -i 's/CONFIG_SR_WN_WN9_HIESP=y/CONFIG_SR_MN_CN_MULTINET7_QUANT=y/g' scripts/build.py
-          echo "CONFIG_SR_MN_CN_MULTINET7_QUANT=y" >> sdkconfig.defaults
-
-          # Первая сборка скачает managed_components и соберёт прошивку
-          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi || { grep -iE "error:|failed" build/log/* | tail -n 30; exit 1; }
+          # Первая сборка скачает managed_components (включая модель wn9_sophia) и соберёт прошивку
+          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
           # Подменяем скачанные смайлы на лёгкие 190x190 и перепаковываем assets
           python3 -c '
@@ -67,7 +64,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sofia_190_russian_full
+          name: sofia_wakenet9_190_russian
           path: |
             build/merged-binary.bin
             build/generated_assets.bin
