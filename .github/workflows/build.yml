@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build_sofia_wakenet:
-    name: Build Sophia WakeNet9 & 190x190 Russian
+    name: Build Sofia WakeNet9
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -16,27 +16,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Sophia Firmware & 190x190 Assets
+      - name: Build Sofia Firmware & 190x190 Assets
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
-          
-          # Сначала собираем со стандартным wn9_hiesp, чтобы скачать esp-sr и узнать точное имя символа SOPHIA
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
           sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
-          # Находим точное имя символа SOPHIA в Kconfig компонента esp-sr (например SR_WN_WN9_SOPHIA_TTS3)
-          SOPHIA_SYM=$(grep -oE "SR_WN_WN9_SOPHIA[A-Z0-9_]*" managed_components/espressif__esp-sr/Kconfig* | head -n 1)
-          echo "Найден точный символ Sophia: $SOPHIA_SYM"
-          sed -i "s/CONFIG_SR_WN_WN9_HIESP=y/CONFIG_${SOPHIA_SYM}=y/g" scripts/build.py
-
-          # Подменяем смайлы на лёгкие 190x190
           python3 -c '
-          import json, os, shutil, glob
+          import json, os, shutil, glob, re
+
+          sophia_sym = ""
+          for kc in glob.glob("managed_components/espressif__esp-sr/Kconfig*"):
+              with open(kc, "r", encoding="utf-8", errors="ignore") as f:
+                  m = re.search(r"SR_WN_WN9_SOPHIA[A-Z0-9_]*", f.read())
+                  if m:
+                      sophia_sym = m.group(0)
+                      break
+          print("Found Sophia symbol:", sophia_sym)
+          if sophia_sym:
+              with open("scripts/build.py", "r", encoding="utf-8") as f:
+                  bp = f.read()
+              bp = bp.replace("CONFIG_SR_WN_WN9_HIESP=y", f"CONFIG_{sophia_sym}=y")
+              with open("scripts/build.py", "w", encoding="utf-8") as f:
+                  f.write(bp)
+
           for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
               if os.path.exists(folder):
                   for old in glob.glob(os.path.join(folder, "*.png")):
@@ -59,7 +67,6 @@ jobs:
                   pass
           '
 
-          # Пересобираем с точным символом Sophia и лёгкими смайлами 190x190
           rm -f build/sdkconfig build/xiaozhi-build.sdkconfig.defaults
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
           ls -lh build/merged-binary.bin build/generated_assets.bin
@@ -71,6 +78,4 @@ jobs:
           path: |
             build/merged-binary.bin
             build/generated_assets.bin
-          if-no-files-found: error
-
           if-no-files-found: error
