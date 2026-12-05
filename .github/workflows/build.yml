@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build_assets:
-    name: Build Russian Firmware & Assets
+  build_custom_assets:
+    name: Build Custom 160x160 Russian Assets
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Firmware & Russian Assets
+      - name: Build Firmware & Custom Assets
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
@@ -24,12 +24,28 @@ jobs:
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
+          
+          # Подменяем стандартные смайлы на ваши 21 гифку 160x160 и включаем hide_subtitle: true
+          python3 -c '
+          import json, os, shutil
+          assets_dir = "build/assets"
+          for f in os.listdir("faces_160"):
+              if f.endswith(".gif"):
+                  shutil.copy(os.path.join("faces_160", f), os.path.join(assets_dir, f))
+          idx_path = os.path.join(assets_dir, "index.json")
+          with open(idx_path, "r", encoding="utf-8") as fp:
+              idx = json.load(fp)
+          idx["hide_subtitle"] = True
+          for item in idx.get("emoji_collection", []):
+              item["file"] = item["name"] + ".gif"
+          with open(idx_path, "w", encoding="utf-8") as fp:
+              json.dump(idx, fp, ensure_ascii=False, indent=2)
+          '
+          python scripts/build_default_assets.py --sdkconfig build/sdkconfig --output build/custom_assets_160.bin
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: russian_cube_final
-          path: |
-            build/merged-binary.bin
-            build/generated_assets.bin
+          name: custom_160_russian_assets
+          path: build/custom_assets_160.bin
           if-no-files-found: error
