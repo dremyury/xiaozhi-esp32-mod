@@ -24,18 +24,16 @@ jobs:
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
 
-          # Скрываем и текст, и его нижнюю подложку bottom_bar_ в lcd_display.cc
+          # Скрываем нижнюю панель bottom_bar_ и текст на строках 1055-1069 в lcd_display.cc
           python3 -c '
-          import re
           path = "main/display/lcd_display.cc"
           with open(path, "r", encoding="utf-8") as f:
               code = f.read()
-          code = code.replace("lv_label_set_text(chat_message_label_, content);", "lv_label_set_text(chat_message_label_, \"\"); lv_obj_add_flag(chat_message_label_, LV_OBJ_FLAG_HIDDEN);")
-          code = re.sub(r"(bottom_bar_\s*=\s*lv_obj_create\([^;]+;)", r"\1 lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);", code)
-          code = re.sub(r"(chat_message_label_\s*=\s*lv_label_create\([^;]+;)", r"\1 lv_obj_add_flag(chat_message_label_, LV_OBJ_FLAG_HIDDEN);", code)
+          code = code.replace("lv_obj_align(bottom_bar_, LV_ALIGN_BOTTOM_MID, 0, 0);", "lv_obj_align(bottom_bar_, LV_ALIGN_BOTTOM_MID, 0, 0);\n    lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);")
+          code = code.replace("lv_label_set_text(chat_message_label_, content);", "lv_label_set_text(chat_message_label_, \"\");\n        lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);")
           with open(path, "w", encoding="utf-8") as f:
               f.write(code)
-          print("Нижняя панель bottom_bar_ и текст скрыты!")
+          print("Нижняя полоса bottom_bar_ скрыта!")
           '
 
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
