@@ -23,31 +23,40 @@ jobs:
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
-          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
-          # Находим скачанный пакет эмоций в managed_components, заменяем в нём гифки на наши 160x160 и ставим hide_subtitle: true
+          # 1. Скачиваем все managed_components до начала основной сборки
+          idf.py set-target esp32s3
+          idf.py reconfigure
+
+          # 2. Заменяем стандартные смайлы в managed_components на ваши 21 гифку 160x160 и скрываем субтитры
           python3 -c '
           import json, os, shutil, glob
-          targets = glob.glob("managed_components/**/neutral.*", recursive=True)
-          print("Найдены скачанные эмоции:", targets)
-          for t in targets:
-              d = os.path.dirname(t)
-              for f in os.listdir("faces_160"):
-                  if f.endswith(".gif"):
-                      shutil.copy(os.path.join("faces_160", f), os.path.join(d, f))
-              idx_path = os.path.join(d, "index.json")
-              if os.path.exists(idx_path):
+          for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
+              if os.path.exists(folder):
+                  for old in glob.glob(os.path.join(folder, "*.png")):
+                      os.remove(old)
+                  for f in os.listdir("faces_160"):
+                      if f.endswith(".gif"):
+                          shutil.copy(os.path.join("faces_160", f), os.path.join(folder, f))
+                  print("Заменены смайлы в:", folder)
+
+          for idx_path in glob.glob("managed_components/**/index.json", recursive=True) + glob.glob("main/**/index.json", recursive=True):
+              try:
                   with open(idx_path, "r", encoding="utf-8") as fp:
                       idx = json.load(fp)
-                  idx["hide_subtitle"] = True
-                  for item in idx.get("emoji_collection", []):
-                      item["file"] = item["name"] + ".gif"
-                  with open(idx_path, "w", encoding="utf-8") as fp:
-                      json.dump(idx, fp, ensure_ascii=False, indent=2)
-                  print("Обновлён:", idx_path)
+                  if isinstance(idx, dict) and ("emoji_collection" in idx or "display_config" in idx):
+                      idx["hide_subtitle"] = True
+                      for item in idx.get("emoji_collection", []):
+                          item["file"] = item["name"] + ".gif"
+                      with open(idx_path, "w", encoding="utf-8") as fp:
+                          json.dump(idx, fp, ensure_ascii=False, indent=2)
+                      print("Обновлён index.json (160x160 + без субтитров):", idx_path)
+              except Exception:
+                  pass
           '
-          # Пересобираем generated_assets.bin уже с нашими мордочками 160x160!
-          python scripts/build_default_assets.py --sdkconfig build/sdkconfig --output build/generated_assets.bin
+
+          # 3. Запускаем штатную сборку — она сама упакует всё в build/generated_assets.bin!
+          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
           ls -lh build/generated_assets.bin
 
       - name: Upload artifact
