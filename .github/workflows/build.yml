@@ -24,23 +24,14 @@ jobs:
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
 
-          # Скрываем нижнюю панель bottom_bar_ и текст на строках 1055-1069 в lcd_display.cc
-          python3 -c '
-          path = "main/display/lcd_display.cc"
-          with open(path, "r", encoding="utf-8") as f:
-              code = f.read()
-          code = code.replace("lv_obj_align(bottom_bar_, LV_ALIGN_BOTTOM_MID, 0, 0);", "lv_obj_align(bottom_bar_, LV_ALIGN_BOTTOM_MID, 0, 0);\n    lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);")
-          code = code.replace("lv_label_set_text(chat_message_label_, content);", "lv_label_set_text(chat_message_label_, \"\");\n        lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);")
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(code)
-          print("Нижняя полоса bottom_bar_ скрыта!")
-          '
+          # Запрещаем функции SetChatMessage показывать bottom_bar_ (заменяем remove_flag на add_flag)
+          sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: russian_clean_screen_fw
+          name: russian_clean_screen_final
           path: build/merged-binary.bin
           if-no-files-found: error
