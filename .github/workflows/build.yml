@@ -16,36 +16,59 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Firmware & Custom Assets
+      - name: Prepare Custom 160x160 Faces & Build
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
-          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
-          
-          # Подменяем стандартные смайлы на ваши 21 гифку 160x160 и включаем hide_subtitle: true
+
+          # Находим стандартную папку эмоций в исходниках и заменяем её на ваши 21 гифку 160x160
           python3 -c '
-          import json, os, shutil
-          assets_dir = "build/assets"
-          for f in os.listdir("faces_160"):
-              if f.endswith(".gif"):
-                  shutil.copy(os.path.join("faces_160", f), os.path.join(assets_dir, f))
-          idx_path = os.path.join(assets_dir, "index.json")
-          with open(idx_path, "r", encoding="utf-8") as fp:
-              idx = json.load(fp)
-          idx["hide_subtitle"] = True
-          for item in idx.get("emoji_collection", []):
-              item["file"] = item["name"] + ".gif"
-          with open(idx_path, "w", encoding="utf-8") as fp:
-              json.dump(idx, fp, ensure_ascii=False, indent=2)
+          import json, os, shutil, glob
+          targets = glob.glob("**/neutral.*", recursive=True)
+          print("Найдены папки эмоций:", targets)
+          for t in targets:
+              if t.startswith("faces_160"):
+                  continue
+              d = os.path.dirname(t)
+              for f in os.listdir("faces_160"):
+                  if f.endswith(".gif"):
+                      shutil.copy(os.path.join("faces_160", f), os.path.join(d, f))
+              idx_path = os.path.join(d, "index.json")
+              if os.path.exists(idx_path):
+                  with open(idx_path, "r", encoding="utf-8") as fp:
+                      idx = json.load(fp)
+                  idx["hide_subtitle"] = True
+                  for item in idx.get("emoji_collection", []):
+                      item["file"] = item["name"] + ".gif"
+                  with open(idx_path, "w", encoding="utf-8") as fp:
+                      json.dump(idx, fp, ensure_ascii=False, indent=2)
+                  print("Обновлён:", idx_path)
           '
-          python scripts/build_default_assets.py --sdkconfig build/sdkconfig --output build/custom_assets_160.bin
+          # Также включаем hide_subtitle во всех шаблонах index.json в проекте
+          python3 -c '
+          import json, glob
+          for idx_path in glob.glob("**/index.json", recursive=True):
+              try:
+                  with open(idx_path, "r", encoding="utf-8") as fp:
+                      idx = json.load(fp)
+                  if isinstance(idx, dict) and ("emoji_collection" in idx or "display_config" in idx):
+                      idx["hide_subtitle"] = True
+                      with open(idx_path, "w", encoding="utf-8") as fp:
+                          json.dump(idx, fp, ensure_ascii=False, indent=2)
+                      print("Скрыты субтитры в:", idx_path)
+              except Exception:
+                  pass
+          '
+          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: custom_160_russian_assets
-          path: build/custom_assets_160.bin
+          path: |
+            build/generated_assets.bin
+            build/merged-binary.bin
           if-no-files-found: error
