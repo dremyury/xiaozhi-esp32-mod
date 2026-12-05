@@ -27,16 +27,10 @@ jobs:
           # Скрываем нижнюю полосу экрана навсегда
           sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
-          # Убираем конфликт AFE_WAKE_WORD и включаем CUSTOM_WAKE_WORD (для имени София)
-          python3 -c '
-          with open("scripts/build.py", "r", encoding="utf-8") as f:
-              s = f.read()
-          s = s.replace("CONFIG_USE_AFE_WAKE_WORD=y", "CONFIG_USE_AFE_WAKE_WORD=n")
-          s = s.replace("CONFIG_USE_CUSTOM_WAKE_WORD=n", "CONFIG_USE_CUSTOM_WAKE_WORD=y")
-          s = s.replace("CONFIG_SR_WN_WN9_HIESP=y", "CONFIG_SR_MN_CN_MULTINET7_QUANT=y")
-          with open("scripts/build.py", "w", encoding="utf-8") as f:
-              f.write(s)
-          '
+          # Включаем USE_CUSTOM_WAKE_WORD по умолчанию в Kconfig и убираем AFE из build.py
+          sed -i 's/default WAKE_WORD_DISABLED/default USE_CUSTOM_WAKE_WORD/' main/Kconfig.projbuild
+          sed -i 's/CONFIG_USE_CUSTOM_WAKE_WORD=n/CONFIG_USE_CUSTOM_WAKE_WORD=y/g' scripts/build.py
+          sed -i 's/AFE_WAKE_WORD/CUSTOM_WAKE_WORD/g' scripts/build.py
 
           # Скачиваем компоненты и подменяем смайлы на лёгкие 190x190
           idf.py set-target esp32s3
