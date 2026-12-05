@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build_sofia_final:
-    name: Build Sofia TTS & 190x190 Russian
+  build_sofia_160_clean:
+    name: Build Sofia 160x160 Smooth Russian
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Sofia Firmware & 190x190 Assets
+      - name: Build Smooth Sofia Firmware & 160x160 Assets
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
@@ -25,21 +25,21 @@ jobs:
           sed -i 's/wn9_hiesp/wn9_sophia_tts/g; s/SR_WN_WN9_HIESP/SR_WN_WN9_SOPHIA_TTS/g' scripts/build.py
           sed -i 's/wn9_hiesp/wn9_sophia_tts/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
-          echo "CONFIG_SR_WN_WN9_SOPHIA_TTS=y" >> sdkconfig.defaults
           sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
-          idf.py set-target esp32s3
-          idf.py reconfigure
+          # 1. Штатная сборка скачает компоненты (включая wn9_sophia_tts) с правильным sdkconfig платы
+          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
+          # 2. Подменяем смайлы на наши проверенные плавные 160x160 (faces_160) и скрываем субтитры
           python3 -c '
           import json, os, shutil, glob
           for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
               if os.path.exists(folder):
                   for old in glob.glob(os.path.join(folder, "*.png")):
                       os.remove(old)
-                  for f in os.listdir("faces_190"):
+                  for f in os.listdir("faces_160"):
                       if f.endswith(".gif"):
-                          shutil.copy(os.path.join("faces_190", f), os.path.join(folder, f))
+                          shutil.copy(os.path.join("faces_160", f), os.path.join(folder, f))
 
           for idx_path in glob.glob("managed_components/**/index.json", recursive=True) + glob.glob("main/**/index.json", recursive=True):
               try:
@@ -55,16 +55,15 @@ jobs:
                   pass
           '
 
-          rm -f build/sdkconfig build/xiaozhi-build.sdkconfig.defaults
+          # 3. Перепаковываем только generated_assets.bin и merged-binary.bin (не удаляя sdkconfig!)
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
           ls -lh build/merged-binary.bin build/generated_assets.bin
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sofia_tts_190_russian
+          name: sofia_160_smooth_russian
           path: |
             build/merged-binary.bin
             build/generated_assets.bin
           if-no-files-found: error
-
