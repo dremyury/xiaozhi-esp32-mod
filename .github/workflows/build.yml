@@ -22,19 +22,19 @@ jobs:
           source "$IDF_PATH/export.sh"
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
           
-          # Включаем русский язык и родной детектор WakeNet9 для имени Sophia!
+          # Сначала собираем со стандартным wn9_hiesp, чтобы скачать esp-sr и узнать точное имя символа SOPHIA
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
-          sed -i 's/wn9_hiesp/wn9_sophia/g; s/CONFIG_SR_WN_WN9_HIESP=y/CONFIG_SR_WN_WN9_SOPHIA=y/g' scripts/build.py
-          sed -i 's/wn9_hiesp/wn9_sophia/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
-
-          # Скрываем нижнюю полосу экрана навсегда
           sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
-          # Первая сборка скачает managed_components (включая модель wn9_sophia) и соберёт прошивку
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
-          # Подменяем скачанные смайлы на лёгкие 190x190 и перепаковываем assets
+          # Находим точное имя символа SOPHIA в Kconfig компонента esp-sr (например SR_WN_WN9_SOPHIA_TTS3)
+          SOPHIA_SYM=$(grep -oE "SR_WN_WN9_SOPHIA[A-Z0-9_]*" managed_components/espressif__esp-sr/Kconfig* | head -n 1)
+          echo "Найден точный символ Sophia: $SOPHIA_SYM"
+          sed -i "s/CONFIG_SR_WN_WN9_HIESP=y/CONFIG_${SOPHIA_SYM}=y/g" scripts/build.py
+
+          # Подменяем смайлы на лёгкие 190x190
           python3 -c '
           import json, os, shutil, glob
           for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
@@ -58,6 +58,9 @@ jobs:
               except Exception:
                   pass
           '
+
+          # Пересобираем с точным символом Sophia и лёгкими смайлами 190x190
+          rm -f build/sdkconfig build/xiaozhi-build.sdkconfig.defaults
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
           ls -lh build/merged-binary.bin build/generated_assets.bin
 
@@ -68,4 +71,6 @@ jobs:
           path: |
             build/merged-binary.bin
             build/generated_assets.bin
+          if-no-files-found: error
+
           if-no-files-found: error
