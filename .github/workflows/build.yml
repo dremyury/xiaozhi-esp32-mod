@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build_sofia_160_clean:
-    name: Build Sofia 160x160 Smooth Russian
+  build_sofia_perfect:
+    name: Build Sofia Scaled 190x190 Smooth Russian
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Smooth Sofia Firmware & 160x160 Assets
+      - name: Build Smooth Sofia Firmware
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
@@ -25,44 +25,43 @@ jobs:
           sed -i 's/wn9_hiesp/wn9_sophia_tts/g; s/SR_WN_WN9_HIESP/SR_WN_WN9_SOPHIA_TTS/g' scripts/build.py
           sed -i 's/wn9_hiesp/wn9_sophia_tts/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
-          sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
-          # 1. Штатная сборка скачает компоненты (включая wn9_sophia_tts) с правильным sdkconfig платы
+          # Скрываем нижнюю полосу экрана и масштабируем родные гифки 128x128 в 1.48 раза (до 190x190) силами LVGL
+          python3 -c '
+          path = "main/display/lcd_display.cc"
+          with open(path, "r", encoding="utf-8") as f:
+              code = f.read()
+          code = code.replace("lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)", "lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)")
+          code = code.replace("emoji_image_ = lv_img_create(emoji_box_);", "emoji_image_ = lv_img_create(emoji_box_);\n    lv_img_set_zoom(emoji_image_, 380);")
+          code = code.replace("emoji_image_ = lv_image_create(emoji_box_);", "emoji_image_ = lv_image_create(emoji_box_);\n    lv_image_set_scale(emoji_image_, 380);")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(code)
+          '
+
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
-          # 2. Подменяем смайлы на наши проверенные плавные 160x160 (faces_160) и скрываем субтитры
+          # Включаем hide_subtitle в index.json родных гифок (без тяжелых файлов!)
           python3 -c '
-          import json, os, shutil, glob
-          for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
-              if os.path.exists(folder):
-                  for old in glob.glob(os.path.join(folder, "*.png")):
-                      os.remove(old)
-                  for f in os.listdir("faces_160"):
-                      if f.endswith(".gif"):
-                          shutil.copy(os.path.join("faces_160", f), os.path.join(folder, f))
-
+          import json, glob
           for idx_path in glob.glob("managed_components/**/index.json", recursive=True) + glob.glob("main/**/index.json", recursive=True):
               try:
                   with open(idx_path, "r", encoding="utf-8") as fp:
                       idx = json.load(fp)
                   if isinstance(idx, dict) and ("emoji_collection" in idx or "display_config" in idx):
                       idx["hide_subtitle"] = True
-                      for item in idx.get("emoji_collection", []):
-                          item["file"] = item["name"] + ".gif"
                       with open(idx_path, "w", encoding="utf-8") as fp:
                           json.dump(idx, fp, ensure_ascii=False, indent=2)
               except Exception:
                   pass
           '
-
-          # 3. Перепаковываем только generated_assets.bin и merged-binary.bin (не удаляя sdkconfig!)
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
           ls -lh build/merged-binary.bin build/generated_assets.bin
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sofia_160_smooth_russian
+          name: sofia_perfect_scaled_190
+          retention-days: 1
           path: |
             build/merged-binary.bin
             build/generated_assets.bin
