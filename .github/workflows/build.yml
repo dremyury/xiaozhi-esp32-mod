@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build_sofia_ideal:
-    name: Build Ideal Sofia 160x160 Smooth
+  build_sofia_ps200_smooth:
+    name: Build Sofia PS 200x200 Smooth
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Ideal Sofia Firmware & 160x160 Assets
+      - name: Build Sofia Firmware & PS 200x200 Assets
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
@@ -26,25 +26,25 @@ jobs:
           sed -i 's/wn9_hiesp/wn9_sophia_tts/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
 
-          # Скрываем нижнюю текстовую полосу экрана навсегда
+          # Скрываем нижнюю полосу экрана навсегда
           sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
-          # Отключаем нагрузку WakeNet во время речи (Speaking), чтобы голос не заикался!
+          # Отключаем WakeNet во время речи (Speaking), чтобы голос не заикался
           sed -i 's/audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());/audio_service_.EnableWakeWordDetection(false);/g' main/application.cc
 
           # 1. Собираем прошивку с Sophia WakeNet9 и плавным звуком
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
 
-          # 2. Подменяем стандартные смайлы на наши круглые плавные 160x160 (faces_160)
+          # 2. Подменяем стандартные смайлы на ваши лёгкие 200x200 из Photoshop (faces_ps_200)
           python3 -c '
           import json, os, shutil, glob
           for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
               if os.path.exists(folder):
                   for old in glob.glob(os.path.join(folder, "*.png")):
                       os.remove(old)
-                  for f in os.listdir("faces_160"):
-                      if f.endswith(".gif"):
-                          shutil.copy(os.path.join("faces_160", f), os.path.join(folder, f))
+                  for f in os.listdir("faces_ps_200"):
+                      if f.lower().endswith(".gif"):
+                          shutil.copy(os.path.join("faces_ps_200", f), os.path.join(folder, f))
 
           for idx_path in glob.glob("managed_components/**/index.json", recursive=True) + glob.glob("main/**/index.json", recursive=True):
               try:
@@ -67,7 +67,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sofia_ideal_160_smooth
+          name: sofia_ps200_smooth
           retention-days: 1
           path: |
             build/merged-binary.bin
