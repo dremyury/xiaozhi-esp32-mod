@@ -22,8 +22,9 @@ jobs:
           source "$IDF_PATH/export.sh"
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
           
-          # Включаем русский язык И пользовательское слово активации (Custom Wake Word для имени София)
+          # Включаем русский язык и переключаем wake_word с wn9_hiesp на custom
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
+          sed -i 's/"wake_word": "wn9_hiesp"/"wake_word": "custom"/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           sed -i 's/CONFIG_USE_AFE_WAKE_WORD=y/CONFIG_USE_AFE_WAKE_WORD=n/g; s/CONFIG_USE_CUSTOM_WAKE_WORD=n/CONFIG_USE_CUSTOM_WAKE_WORD=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
 
