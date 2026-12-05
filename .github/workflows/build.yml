@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build_sofia_wakenet:
-    name: Build Sofia WakeNet9
+  build_sofia_final:
+    name: Build Sofia TTS & 190x190 Russian
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -22,29 +22,17 @@ jobs:
           source "$IDF_PATH/export.sh"
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
+          sed -i 's/wn9_hiesp/wn9_sophia_tts/g; s/SR_WN_WN9_HIESP/SR_WN_WN9_SOPHIA_TTS/g' scripts/build.py
+          sed -i 's/wn9_hiesp/wn9_sophia_tts/g' main/boards/nologo/xingzhi-cube-1.54tft-wifi/config.json
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
+          echo "CONFIG_SR_WN_WN9_SOPHIA_TTS=y" >> sdkconfig.defaults
           sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
-          python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
+          idf.py set-target esp32s3
+          idf.py reconfigure
 
           python3 -c '
-          import json, os, shutil, glob, re
-
-          sophia_sym = ""
-          for kc in glob.glob("managed_components/espressif__esp-sr/Kconfig*"):
-              with open(kc, "r", encoding="utf-8", errors="ignore") as f:
-                  m = re.search(r"SR_WN_WN9_SOPHIA[A-Z0-9_]*", f.read())
-                  if m:
-                      sophia_sym = m.group(0)
-                      break
-          print("Found Sophia symbol:", sophia_sym)
-          if sophia_sym:
-              with open("scripts/build.py", "r", encoding="utf-8") as f:
-                  bp = f.read()
-              bp = bp.replace("CONFIG_SR_WN_WN9_HIESP=y", f"CONFIG_{sophia_sym}=y")
-              with open("scripts/build.py", "w", encoding="utf-8") as f:
-                  f.write(bp)
-
+          import json, os, shutil, glob
           for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
               if os.path.exists(folder):
                   for old in glob.glob(os.path.join(folder, "*.png")):
@@ -74,8 +62,9 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sofia_wakenet9_190_russian
+          name: sofia_tts_190_russian
           path: |
             build/merged-binary.bin
             build/generated_assets.bin
           if-no-files-found: error
+
