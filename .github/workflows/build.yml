@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  build_clean_screen:
-    name: Build Russian Firmware Clean Screen
+  build_sofia_final:
+    name: Build Sofia Firmware & 190x190 Assets
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -16,22 +16,57 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Clean Screen Firmware
+      - name: Build Sofia Firmware & Light 190x190 Assets
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
           sed -i 's|espressif/esp-sr:.*|espressif/esp-sr: "==2.4.7"|' main/idf_component.yml
+          
+          # Включаем русский язык И пользовательское слово активации (Custom Wake Word для имени София)
           sed -i 's/en-US/ru-RU/g; s/CONFIG_LANGUAGE_EN_US=y/CONFIG_LANGUAGE_RU_RU=y/g' scripts/build.py
+          sed -i 's/CONFIG_USE_AFE_WAKE_WORD=y/CONFIG_USE_AFE_WAKE_WORD=n/g; s/CONFIG_USE_CUSTOM_WAKE_WORD=n/CONFIG_USE_CUSTOM_WAKE_WORD=y/g' scripts/build.py
           echo "CONFIG_WEB_SEARCH_APPS_SCRIPT=y" >> sdkconfig.defaults
 
-          # Запрещаем функции SetChatMessage показывать bottom_bar_ (заменяем remove_flag на add_flag)
+          # Скрываем нижнюю полосу экрана навсегда
           sed -i 's/lv_obj_remove_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN)/g' main/display/lcd_display.cc
 
+          # Скачиваем компоненты и подменяем смайлы на лёгкие 190x190
+          idf.py set-target esp32s3
+          idf.py reconfigure
+
+          python3 -c '
+          import json, os, shutil, glob
+          for folder in ["managed_components/78__xiaozhi-fonts/png/noto-color-emoji_128", "managed_components/78__xiaozhi-fonts/png/noto-color-emoji_64", "managed_components/txp666__otto-emoji-gif-component/gifs"]:
+              if os.path.exists(folder):
+                  for old in glob.glob(os.path.join(folder, "*.png")):
+                      os.remove(old)
+                  for f in os.listdir("faces_190"):
+                      if f.endswith(".gif"):
+                          shutil.copy(os.path.join("faces_190", f), os.path.join(folder, f))
+                  print("Заменены лёгкие смайлы 190x190 в:", folder)
+
+          for idx_path in glob.glob("managed_components/**/index.json", recursive=True) + glob.glob("main/**/index.json", recursive=True):
+              try:
+                  with open(idx_path, "r", encoding="utf-8") as fp:
+                      idx = json.load(fp)
+                  if isinstance(idx, dict) and ("emoji_collection" in idx or "display_config" in idx):
+                      idx["hide_subtitle"] = True
+                      for item in idx.get("emoji_collection", []):
+                          item["file"] = item["name"] + ".gif"
+                      with open(idx_path, "w", encoding="utf-8") as fp:
+                          json.dump(idx, fp, ensure_ascii=False, indent=2)
+              except Exception:
+                  pass
+          '
+
           python scripts/build.py nologo/xingzhi-cube-1.54tft-wifi
+          ls -lh build/merged-binary.bin build/generated_assets.bin
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: russian_clean_screen_final
-          path: build/merged-binary.bin
+          name: sofia_190_russian_full
+          path: |
+            build/merged-binary.bin
+            build/generated_assets.bin
           if-no-files-found: error
